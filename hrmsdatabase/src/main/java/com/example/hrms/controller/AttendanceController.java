@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.hrms.model.Attendance;
 import com.example.hrms.service.AttendanceService;
 
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api/v1/attendance")
 public class AttendanceController {

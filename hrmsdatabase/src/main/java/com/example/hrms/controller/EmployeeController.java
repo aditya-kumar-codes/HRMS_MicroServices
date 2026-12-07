@@ -19,7 +19,7 @@ import com.example.hrms.model.Employee;
 import com.example.hrms.repository.EmployeeRepository;
 import com.example.hrms.service.EmployeeService;
 
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api/v1/employees")
 public class EmployeeController {
