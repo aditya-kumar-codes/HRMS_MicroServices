@@ -1,0 +1,113 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: hrms-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - hrms-net
+
+  hrmseurekaserver:
+    build:
+      context: ./hrmseurekaserver
+    container_name: hrmseurekaserver
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8761/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - hrms-net
+
+  hrmsdatabase:
+    build:
+      context: ./hrmsdatabase
+    container_name: hrmsdatabase
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      hrmseurekaserver:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/hrms_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://hrmseurekaserver:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    ports:
+      - "8032:8032"
+    networks:
+      - hrms-net
+
+  hrmspayroll:
+    build:
+      context: ./hrmspayroll
+    container_name: hrmspayroll
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      hrmseurekaserver:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/hrms_payroll?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://hrmseurekaserver:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    ports:
+      - "8033:8033"
+    networks:
+      - hrms-net
+
+  hrmsapigateway:
+    build:
+      context: ./hrmsapigateway
+    container_name: hrmsapigateway
+    restart: unless-stopped
+    depends_on:
+      hrmseurekaserver:
+        condition: service_healthy
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://hrmseurekaserver:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    ports:
+      - "8030:8030"
+    networks:
+      - hrms-net
+
+  hrms-frontend:
+    build:
+      context: ./hrms-frontend
+    container_name: hrms-frontend
+    restart: unless-stopped
+    depends_on:
+      - hrmsapigateway
+    ports:
+      - "80:80"
+    networks:
+      - hrms-net
+
+volumes:
+  mysql_data:
+
+networks:
+  hrms-net:
+    driver: bridge
